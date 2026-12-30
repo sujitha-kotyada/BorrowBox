@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Borrowing Requests – BorrowBox</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <header class="site-header">
+        <div class="container nav-container">
+            <a href="{{ url_for('index') }}" class="brand">BorrowBox</a>
+            <nav class="nav-links" aria-label="Main navigation">
+                <a href="{{ url_for('index') }}">Home</a>
+                <a href="{{ url_for('items_placeholder') }}">Items</a>
+                <a href="{{ url_for('requests_placeholder') }}" class="active">Borrowing Requests</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container placeholder-section">
+        <div class="card placeholder-card">
+            <h1>Borrowing Requests</h1>
+            <p class="status-badge">Coming Soon &ndash; Module 2</p>
+            <p>
+                This page is a placeholder for the <strong>Borrowing Management</strong> module,
+                assigned to <strong>Student 2 (L.Rupa Sri)</strong> under GitHub Issue #2.
+            </p>
+            <ul class="placeholder-list">
+                <li>Create borrowing requests for available items</li>
+                <li>View incoming requests</li>
+                <li>Approve or reject requests</li>
+                <li>Confirm item returns and view borrowing history</li>
+            </ul>
+            <a href="{{ url_for('index') }}" class="btn btn-secondary">Back to Home</a>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="container">
+            <p>BorrowBox &ndash; Community-Based Item Lending Platform</p>
+        </div>
+    </footer>
+</body>
+</html>

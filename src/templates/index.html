@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BorrowBox – Community-Based Item Lending Platform</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <header class="site-header">
+        <div class="container nav-container">
+            <a href="{{ url_for('index') }}" class="brand">BorrowBox</a>
+            <nav class="nav-links" aria-label="Main navigation">
+                <a href="{{ url_for('index') }}" class="active">Home</a>
+                <a href="{{ url_for('items_placeholder') }}">Items</a>
+                <a href="{{ url_for('requests_placeholder') }}">Borrowing Requests</a>
+            </nav>
+        </div>
+    </header>
+
+    <main>
+        <section class="hero">
+            <div class="container">
+                <h1>BorrowBox</h1>
+                <p class="tagline">Borrow More. Buy Less. Share Better.</p>
+                <p class="hero-description">
+                    A community-based item lending platform that connects people who own
+                    reusable items—such as calculators, books, laptops, sports equipment,
+                    umbrellas, and tools—with members who need them temporarily.
+                </p>
+                <div class="hero-actions">
+                    <a href="{{ url_for('items_placeholder') }}" class="btn btn-primary">Explore Items</a>
+                    <a href="{{ url_for('requests_placeholder') }}" class="btn btn-secondary">Borrowing Requests</a>
+                </div>
+            </div>
+        </section>
+
+        <section class="how-it-works">
+            <div class="container">
+                <h2>How Borrowing Works</h2>
+                <div class="steps-grid">
+                    <article class="card">
+                        <span class="step-number">1</span>
+                        <h3>List an Item</h3>
+                        <p>Owners share reusable items they are willing to lend with the community.</p>
+                    </article>
+                    <article class="card">
+                        <span class="step-number">2</span>
+                        <h3>Send a Request</h3>
+                        <p>Members find an available item and submit a borrowing request to the owner.</p>
+                    </article>
+                    <article class="card">
+                        <span class="step-number">3</span>
+                        <h3>Approve &amp; Borrow</h3>
+                        <p>The owner approves or rejects the request. Approved items are marked as borrowed.</p>
+                    </article>
+                    <article class="card">
+                        <span class="step-number">4</span>
+                        <h3>Return &amp; Confirm</h3>
+                        <p>After the item is returned, the owner confirms the return so it becomes available again.</p>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <section class="modules-overview">
+            <div class="container">
+                <h2>Planned Modules</h2>
+                <div class="two-col-grid">
+                    <article class="card">
+                        <h3>Item Management</h3>
+                        <p>Add, view, edit, delete, search, filter, and manage availability of listed items.</p>
+                        <p class="muted">Module 1 &middot; Student 1 (Issue #1)</p>
+                    </article>
+                    <article class="card">
+                        <h3>Borrowing Management</h3>
+                        <p>Create, view, approve, or reject borrowing requests, confirm returns, and view history.</p>
+                        <p class="muted">Module 2 &middot; Student 2 (Issue #2)</p>
+                    </article>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <div class="container">
+            <p>BorrowBox &ndash; Community-Based Item Lending Platform &middot; Initial Development Phase</p>
+        </div>
+    </footer>
+</body>
+</html>

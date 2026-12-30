@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Items – BorrowBox</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <header class="site-header">
+        <div class="container nav-container">
+            <a href="{{ url_for('index') }}" class="brand">BorrowBox</a>
+            <nav class="nav-links" aria-label="Main navigation">
+                <a href="{{ url_for('index') }}">Home</a>
+                <a href="{{ url_for('items_placeholder') }}" class="active">Items</a>
+                <a href="{{ url_for('requests_placeholder') }}">Borrowing Requests</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container placeholder-section">
+        <div class="card placeholder-card">
+            <h1>Item Management</h1>
+            <p class="status-badge">Coming Soon &ndash; Module 1</p>
+            <p>
+                This page is a placeholder for the <strong>Item Management</strong> module,
+                assigned to <strong>Student 1 (Kotyada Sujitha)</strong> under GitHub Issue #1.
+            </p>
+            <ul class="placeholder-list">
+                <li>Add, edit, and delete item listings</li>
+                <li>View all listed items</li>
+                <li>Search items by keyword and filter by category</li>
+                <li>Manage item availability</li>
+            </ul>
+            <a href="{{ url_for('index') }}" class="btn btn-secondary">Back to Home</a>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="container">
+            <p>BorrowBox &ndash; Community-Based Item Lending Platform</p>
+        </div>
+    </footer>
+</body>
+</html>
