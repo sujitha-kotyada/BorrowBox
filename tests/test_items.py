@@ -2,7 +2,7 @@
 
 import pytest
 
-from src import database, item_management
+from src import app as app_module, database, item_management
 
 
 EXPECTED_FUNCTIONS = (
@@ -22,6 +22,14 @@ def temp_db(tmp_path, monkeypatch):
     database.init_db(db_path)
     monkeypatch.setattr(database, "DEFAULT_DB_PATH", db_path)
     return db_path
+
+
+@pytest.fixture
+def client(temp_db):
+    """Return a Flask test client backed by the isolated temporary database."""
+    flask_app = app_module.create_app(db_path=temp_db)
+    flask_app.config["TESTING"] = True
+    return flask_app.test_client()
 
 
 def test_item_management_interface_defined():
@@ -317,3 +325,253 @@ def test_filter_items_by_category_invalid_input(temp_db, invalid_category):
     """Verify invalid or empty categories raise ValueError."""
     with pytest.raises(ValueError):
         item_management.filter_items_by_category(invalid_category)
+
+
+# --- Flask Route & UI Tests for Item Management ---
+
+
+def test_items_page_empty_state(client):
+    """Verify /items renders cleanly with an empty state when no items exist."""
+    response = client.get("/items")
+    assert response.status_code == 200
+    assert b"Item Management" in response.data
+    assert b"No items have been listed yet" in response.data
+
+
+def test_add_item_route_success(client):
+    """Verify POST /items/add creates an item and shows a success message."""
+    response = client.post(
+        "/items/add",
+        data={
+            "name": "Scientific Calculator",
+            "description": "Casio fx-991EX",
+            "category": "Electronics",
+            "owner": "Sujitha",
+        },
+        follow_redirects=True,
+    )
+    assert response.status_code == 200
+    assert b"Item added successfully" in response.data
+    assert b"Scientific Calculator" in response.data
+    assert b"Available" in response.data
+
+
+def test_add_item_route_validation_error(client):
+    """Verify POST /items/add displays an error flash message on invalid input."""
+    response = client.post(
+        "/items/add",
+        data={
+            "name": "   ",
+            "description": "Missing name",
+            "category": "Books",
+            "owner": "Sujitha",
+        },
+        follow_redirects=True,
+    )
+    assert response.status_code == 200
+    assert b"Item name cannot be empty." in response.data
+    assert item_management.get_all_items() == []
+
+
+def test_items_page_search_and_category_filter(client):
+    """Verify GET /items supports keyword search, category filter, and combined filtering."""
+    item_management.add_item("Scientific Calculator", "Casio", "Electronics", "Sujitha")
+    item_management.add_item("Mini Projector", "HD ready", "Electronics", "Rupa")
+    item_management.add_item("Python Book", "Casio notes included", "Books", "Rupa")
+
+    def listed_section(resp):
+        return resp.data.split(b'id="listed-items-heading"', 1)[1]
+
+    search_resp = client.get("/items?q=projector")
+    assert search_resp.status_code == 200
+    assert b"Mini Projector" in listed_section(search_resp)
+    assert b"Python Book" not in listed_section(search_resp)
+
+    filter_resp = client.get("/items?category=books")
+    assert filter_resp.status_code == 200
+    assert b"Python Book" in listed_section(filter_resp)
+    assert b"Scientific Calculator" not in listed_section(filter_resp)
+
+    combined_resp = client.get("/items?q=casio&category=Electronics")
+    assert combined_resp.status_code == 200
+    assert b"Scientific Calculator" in listed_section(combined_resp)
+    assert b"Python Book" not in listed_section(combined_resp)
+
+
+def test_edit_item_form_and_route_success(client):
+    """Verify GET /items?edit=<id> pre-fills form and POST /items/<id>/edit updates item."""
+    item_id = item_management.add_item("Old Book", "Ed 1", "Books", "Sujitha")
+
+    form_resp = client.get(f"/items?edit={item_id}")
+    assert form_resp.status_code == 200
+    assert f"Edit Item #{item_id}".encode() in form_resp.data
+    assert b"Old Book" in form_resp.data
+
+    update_resp = client.post(
+        f"/items/{item_id}/edit",
+        data={
+            "name": "New Book",
+            "description": "Ed 2",
+            "category": "Textbooks",
+        },
+        follow_redirects=True,
+    )
+    assert update_resp.status_code == 200
+    assert b"Item updated successfully." in update_resp.data
+    assert b"New Book" in update_resp.data
+    item = item_management.get_all_items()[0]
+    assert item["owner"] == "Sujitha"
+    assert item["availability"] == "available"
+
+
+def test_edit_nonexistent_item_route_shows_error(client):
+    """Verify editing a missing item shows an error message."""
+    resp = client.post(
+        "/items/999/edit",
+        data={"name": "Ghost", "description": "", "category": "Misc"},
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    assert b"does not exist" in resp.data
+
+    get_resp = client.get("/items?edit=999")
+    assert get_resp.status_code == 200
+    assert b"was not found" in get_resp.data
+
+
+def test_delete_item_route_success_and_confirmation_present(client):
+    """Verify delete confirmation exists in UI and POST /items/<id>/delete removes item."""
+    item_id = item_management.add_item("Umbrella", "Black folding", "Accessories", "Sujitha")
+
+    page_resp = client.get("/items")
+    assert b"confirm(" in page_resp.data
+
+    del_resp = client.post(f"/items/{item_id}/delete", follow_redirects=True)
+    assert del_resp.status_code == 200
+    assert b"Item deleted successfully." in del_resp.data
+    assert item_management.get_all_items() == []
+
+
+def test_delete_borrowed_item_route_blocked(client, temp_db):
+    """Verify borrowed items show Borrowed badge, disabled delete button, and reject deletion."""
+    item_id = item_management.add_item("Laptop", "Dell XPS", "Electronics", "Sujitha")
+
+    conn = database.get_connection(temp_db)
+    try:
+        with conn:
+            conn.execute(
+                "UPDATE items SET availability = 'borrowed' WHERE id = ?",
+                (item_id,),
+            )
+    finally:
+        conn.close()
+
+    page_resp = client.get("/items")
+    assert b"Borrowed" in page_resp.data
+    assert b"disabled" in page_resp.data
+
+    del_resp = client.post(f"/items/{item_id}/delete", follow_redirects=True)
+    assert del_resp.status_code == 200
+    assert b"while it is borrowed" in del_resp.data
+    assert len(item_management.get_all_items()) == 1
+
+
+def test_delete_nonexistent_item_route_shows_error(client):
+    """Verify deleting a nonexistent item shows an error message."""
+    del_resp = client.post("/items/999/delete", follow_redirects=True)
+    assert del_resp.status_code == 200
+    assert b"does not exist" in del_resp.data
+
+
+def test_existing_home_and_requests_routes_still_work(client):
+    """Verify landing page and Module 2 placeholder routes remain intact."""
+    assert client.get("/").status_code == 200
+    assert client.get("/requests").status_code == 200
+    assert client.get("/static/style.css").status_code == 200
+
+
+def test_delete_confirmation_prevents_xss_and_handles_apostrophes(client):
+    """Verify delete confirmation reads item name from data attribute, not inline JS."""
+    item_management.add_item("O'Reilly Python Book", "Edition 5", "Books", "Sujitha")
+    item_management.add_item("x'); alert(1); //", "Crafted name", "Misc", "Rupa")
+
+    resp = client.get("/items")
+    assert resp.status_code == 200
+    html = resp.data.decode("utf-8")
+
+    # Confirm JS handler reads safely from dataset and never interpolates item.name.
+    assert "confirm('Are you sure you want to delete &quot;' + this.dataset.itemName + '&quot;?');" in html
+    assert "alert(1)" not in html.split("onsubmit=")[1].split(">")[0]
+    assert 'data-item-name="O&#39;Reilly Python Book"' in html
+    assert 'data-item-name="x&#39;); alert(1); //"' in html
+
+
+def test_secret_key_uses_env_or_secure_random_fallback(temp_db, monkeypatch):
+    """Verify SECRET_KEY uses env var when set and generates secure random fallback otherwise."""
+    monkeypatch.setenv("SECRET_KEY", "configured-test-secret")
+    app_with_env = app_module.create_app(db_path=temp_db)
+    assert app_with_env.config["SECRET_KEY"] == "configured-test-secret"
+
+    monkeypatch.delenv("SECRET_KEY", raising=False)
+    app_random_1 = app_module.create_app(db_path=temp_db)
+    app_random_2 = app_module.create_app(db_path=temp_db)
+    assert len(app_random_1.config["SECRET_KEY"]) == 64
+    assert app_random_1.config["SECRET_KEY"] != "dev-borrowbox-secret-key"
+    assert app_random_1.config["SECRET_KEY"] != app_random_2.config["SECRET_KEY"]
+
+    monkeypatch.setenv("SECRET_KEY", "")
+    app_empty_env = app_module.create_app(db_path=temp_db)
+    assert len(app_empty_env.config["SECRET_KEY"]) == 64
+
+
+def test_items_page_handles_database_runtime_error_gracefully(client, monkeypatch):
+    """Verify RuntimeError from initial get_all_items() returns 200 with generic error message."""
+    def fail_get_all():
+        raise RuntimeError("sqlite3 internal detail: disk I/O error")
+
+    monkeypatch.setattr(app_module, "get_all_items", fail_get_all)
+    resp = client.get("/items")
+    assert resp.status_code == 200
+    assert b"Unable to load items right now. Please try again later." in resp.data
+    assert b"sqlite3 internal detail" not in resp.data
+
+
+def test_mutation_routes_hide_internal_runtime_error_details(client, monkeypatch):
+    """Verify POST routes flash generic messages instead of exposing RuntimeError details."""
+    def fail_add(*args):
+        raise RuntimeError("internal db failure")
+
+    monkeypatch.setattr(app_module, "add_item", fail_add)
+    resp = client.post(
+        "/items/add",
+        data={"name": "Book", "description": "", "category": "Books", "owner": "Sujitha"},
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    assert b"Unable to add item right now. Please try again later." in resp.data
+    assert b"internal db failure" not in resp.data
+
+
+def test_categories_deduplicated_case_insensitively(client):
+    """Verify Books, books, and BOOKS appear once in dropdown while filtering matches all."""
+    item_management.add_item("Book A", "First", "Books", "Sujitha")
+    item_management.add_item("Book B", "Second", "books", "Rupa")
+    item_management.add_item("Book C", "Third", "BOOKS", "Sujitha")
+    item_management.add_item("Calculator", "Casio", "Electronics", "Sujitha")
+
+    resp = client.get("/items")
+    assert resp.status_code == 200
+    html = resp.data.decode("utf-8")
+    select_html = html.split('id="filter-category"', 1)[1].split("</select>", 1)[0]
+    assert select_html.lower().count("<option") == 3  # All Categories, Books, Electronics
+    assert 'value="Books"' in select_html
+    assert 'value="books"' not in select_html
+    assert 'value="BOOKS"' not in select_html
+
+    filtered = client.get("/items?category=BOOKS")
+    assert filtered.status_code == 200
+    listed = filtered.data.split(b'id="listed-items-heading"', 1)[1]
+    assert b"Book A" in listed
+    assert b"Book B" in listed
+    assert b"Book C" in listed
+    assert b"Calculator" not in listed

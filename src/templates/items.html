@@ -18,22 +18,160 @@
         </div>
     </header>
 
-    <main class="container placeholder-section">
-        <div class="card placeholder-card">
+    <main class="container page-section">
+        <div class="page-header">
             <h1>Item Management</h1>
-            <p class="status-badge">Coming Soon &ndash; Module 1</p>
-            <p>
-                This page is a placeholder for the <strong>Item Management</strong> module,
-                assigned to <strong>Student 1 (Kotyada Sujitha)</strong> under GitHub Issue #1.
-            </p>
-            <ul class="placeholder-list">
-                <li>Add, edit, and delete item listings</li>
-                <li>View all listed items</li>
-                <li>Search items by keyword and filter by category</li>
-                <li>Manage item availability</li>
-            </ul>
-            <a href="{{ url_for('index') }}" class="btn btn-secondary">Back to Home</a>
+            <p class="muted">Browse, add, search, filter, edit, and delete community items.</p>
         </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="alerts" role="status" aria-live="polite">
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        {% if item_to_edit %}
+            <section class="card form-card edit-card" aria-labelledby="edit-item-heading">
+                <div class="section-header-row">
+                    <h2 id="edit-item-heading">Edit Item #{{ item_to_edit.id }}</h2>
+                    <span class="badge {% if item_to_edit.availability == 'available' %}badge-available{% else %}badge-borrowed{% endif %}">
+                        {{ item_to_edit.availability | capitalize }}
+                    </span>
+                </div>
+                <p class="muted form-note">
+                    Owner: <strong>{{ item_to_edit.owner }}</strong> (owner and availability cannot be changed here)
+                </p>
+                <form method="post" action="{{ url_for('edit_item_route', item_id=item_to_edit.id) }}" class="item-form">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="edit-name">Item Name *</label>
+                            <input type="text" id="edit-name" name="name" value="{{ item_to_edit.name }}" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit-category">Category *</label>
+                            <input type="text" id="edit-category" name="category" value="{{ item_to_edit.category }}" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit-description">Description</label>
+                        <textarea id="edit-description" name="description" rows="2">{{ item_to_edit.description or '' }}</textarea>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">Save Changes</button>
+                        <a href="{{ url_for('items_placeholder') }}" class="btn btn-secondary">Cancel</a>
+                    </div>
+                </form>
+            </section>
+        {% endif %}
+
+        <section class="card form-card" aria-labelledby="add-item-heading">
+            <h2 id="add-item-heading">Add New Item</h2>
+            <form method="post" action="{{ url_for('add_item_route') }}" class="item-form">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="add-name">Item Name *</label>
+                        <input type="text" id="add-name" name="name" placeholder="e.g., Scientific Calculator" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="add-category">Category *</label>
+                        <input type="text" id="add-category" name="category" placeholder="e.g., Electronics" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="add-owner">Owner *</label>
+                        <input type="text" id="add-owner" name="owner" placeholder="e.g., Sujitha" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="add-description">Description</label>
+                    <textarea id="add-description" name="description" rows="2" placeholder="Optional details about condition or accessories"></textarea>
+                </div>
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">Add Item</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="card filter-card" aria-label="Search and filter items">
+            <form method="get" action="{{ url_for('items_placeholder') }}" class="filter-form">
+                <div class="form-group">
+                    <label for="search-keyword">Search</label>
+                    <input type="text" id="search-keyword" name="q" value="{{ keyword }}" placeholder="Search name, description, or category">
+                </div>
+                <div class="form-group">
+                    <label for="filter-category">Category</label>
+                    <select id="filter-category" name="category">
+                        <option value="">All Categories</option>
+                        {% for cat in categories %}
+                            <option value="{{ cat }}" {% if cat.lower() == selected_category.lower() %}selected{% endif %}>{{ cat }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="filter-actions">
+                    <button type="submit" class="btn btn-primary">Apply</button>
+                    <a href="{{ url_for('items_placeholder') }}" class="btn btn-secondary">Clear</a>
+                </div>
+            </form>
+        </section>
+
+        <section class="items-section" aria-labelledby="listed-items-heading">
+            <div class="section-header-row">
+                <h2 id="listed-items-heading">Listed Items</h2>
+                <span class="muted">{{ items | length }} item{{ '' if (items | length) == 1 else 's' }}</span>
+            </div>
+
+            {% if items %}
+                <div class="items-grid">
+                    {% for item in items %}
+                        <article class="card item-card">
+                            <div class="item-card-header">
+                                <h3>{{ item.name }}</h3>
+                                <span class="badge {% if item.availability == 'available' %}badge-available{% else %}badge-borrowed{% endif %}">
+                                    {{ item.availability | capitalize }}
+                                </span>
+                            </div>
+                            <p class="item-meta">
+                                <span class="category-pill">{{ item.category }}</span>
+                                <span class="muted">Owner: {{ item.owner }}</span>
+                            </p>
+                            <p class="item-description">
+                                {% if item.description %}
+                                    {{ item.description }}
+                                {% else %}
+                                    <span class="muted">No description provided.</span>
+                                {% endif %}
+                            </p>
+                            <div class="item-actions">
+                                <a href="{{ url_for('items_placeholder', edit=item.id) }}" class="btn btn-secondary btn-sm">Edit</a>
+                                <form method="post"
+                                      action="{{ url_for('delete_item_route', item_id=item.id) }}"
+                                      class="inline-form"
+                                      data-item-name="{{ item.name }}"
+                                      onsubmit="return confirm('Are you sure you want to delete &quot;' + this.dataset.itemName + '&quot;?');">
+                                    <button type="submit"
+                                            class="btn btn-danger btn-sm"
+                                            {% if item.availability == 'borrowed' %}disabled title="Borrowed items cannot be deleted"{% endif %}>
+                                        Delete
+                                    </button>
+                                </form>
+                            </div>
+                        </article>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="card empty-state">
+                    {% if keyword or selected_category %}
+                        <p>No items match your current search or filter.</p>
+                        <a href="{{ url_for('items_placeholder') }}" class="btn btn-secondary">Show All Items</a>
+                    {% else %}
+                        <p>No items have been listed yet. Use the form above to add the first item!</p>
+                    {% endif %}
+                </div>
+            {% endif %}
+        </section>
     </main>
 
     <footer class="site-footer">
