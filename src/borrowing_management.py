@@ -72,7 +72,7 @@ def get_requests_for_owner(owner):
                       br.owner, br.status
                FROM borrowing_requests AS br
                JOIN items AS i ON i.id = br.item_id
-               WHERE br.owner = ? ORDER BY br.id ASC""",
+               WHERE LOWER(br.owner) = LOWER(?) ORDER BY br.id ASC""",
             (owner,),
         ).fetchall()
         return [dict(row) for row in rows]
@@ -90,7 +90,8 @@ def approve_request(request_id, owner):
             conn.execute("BEGIN IMMEDIATE")
             request = conn.execute(
                 """SELECT item_id FROM borrowing_requests
-                   WHERE id = ? AND owner = ? AND status = 'pending'""",
+                   WHERE id = ? AND LOWER(owner) = LOWER(?)
+                     AND status = 'pending'""",
                 (request_id, owner),
             ).fetchone()
             if request is None:
@@ -104,7 +105,8 @@ def approve_request(request_id, owner):
                 return False
             request_update = conn.execute(
                 """UPDATE borrowing_requests SET status = 'approved'
-                   WHERE id = ? AND owner = ? AND status = 'pending'""",
+                   WHERE id = ? AND LOWER(owner) = LOWER(?)
+                     AND status = 'pending'""",
                 (request_id, owner),
             )
             return request_update.rowcount == 1
@@ -124,7 +126,8 @@ def reject_request(request_id, owner):
         with conn:
             cursor = conn.execute(
                 """UPDATE borrowing_requests SET status = 'rejected'
-                   WHERE id = ? AND owner = ? AND status = 'pending'""",
+                   WHERE id = ? AND LOWER(owner) = LOWER(?)
+                     AND status = 'pending'""",
                 (request_id, owner),
             )
             return cursor.rowcount == 1
@@ -142,7 +145,8 @@ def confirm_return(request_id, owner):
             conn.execute("BEGIN IMMEDIATE")
             request = conn.execute(
                 """SELECT item_id FROM borrowing_requests
-                   WHERE id = ? AND owner = ? AND status = 'approved'""",
+                   WHERE id = ? AND LOWER(owner) = LOWER(?)
+                     AND status = 'approved'""",
                 (request_id, owner),
             ).fetchone()
             if request is None:
@@ -156,7 +160,8 @@ def confirm_return(request_id, owner):
                 return False
             request_update = conn.execute(
                 """UPDATE borrowing_requests SET status = 'returned'
-                   WHERE id = ? AND owner = ? AND status = 'approved'""",
+                   WHERE id = ? AND LOWER(owner) = LOWER(?)
+                     AND status = 'approved'""",
                 (request_id, owner),
             )
             return request_update.rowcount == 1
@@ -174,7 +179,8 @@ def get_borrowing_history(user):
                       br.owner, br.status
                FROM borrowing_requests AS br
                JOIN items AS i ON i.id = br.item_id
-               WHERE br.borrower = ? OR br.owner = ? ORDER BY br.id ASC""",
+               WHERE LOWER(br.borrower) = LOWER(?)
+                  OR LOWER(br.owner) = LOWER(?) ORDER BY br.id ASC""",
             (user, user),
         ).fetchall()
         return [dict(row) for row in rows]

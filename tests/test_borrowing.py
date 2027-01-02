@@ -74,6 +74,46 @@ def test_create_request_and_retrieve_owner_requests_and_history(db_path, item_id
     assert borrowing_management.get_borrowing_history("Alice") == requests
 
 
+def test_owner_request_list_matches_username_case_insensitively(db_path, item_id):
+    borrowing_management.create_request(item_id, "Bob")
+
+    requests = borrowing_management.get_requests_for_owner("alice")
+    assert len(requests) == 1
+    assert requests[0]["owner"] == "Alice"
+
+
+def test_mixed_case_owner_can_approve_request(db_path, item_id):
+    request_id = borrowing_management.create_request(item_id, "Bob")
+
+    assert borrowing_management.approve_request(request_id, "aLiCe")
+    assert _request_status(db_path, request_id) == "approved"
+    assert _availability(db_path, item_id) == "borrowed"
+
+
+def test_mixed_case_owner_can_reject_request(db_path, item_id):
+    request_id = borrowing_management.create_request(item_id, "Bob")
+
+    assert borrowing_management.reject_request(request_id, "aLiCe")
+    assert _request_status(db_path, request_id) == "rejected"
+    assert _availability(db_path, item_id) == "available"
+
+
+def test_mixed_case_owner_can_confirm_return(db_path, item_id):
+    request_id = borrowing_management.create_request(item_id, "Bob")
+    assert borrowing_management.approve_request(request_id, "Alice")
+
+    assert borrowing_management.confirm_return(request_id, "aLiCe")
+    assert _request_status(db_path, request_id) == "returned"
+    assert _availability(db_path, item_id) == "available"
+
+
+def test_borrowing_history_lookup_matches_mixed_case_users(db_path, item_id):
+    borrowing_management.create_request(item_id, "Bob")
+
+    assert len(borrowing_management.get_borrowing_history("bOb")) == 1
+    assert len(borrowing_management.get_borrowing_history("aLiCe")) == 1
+
+
 @pytest.mark.parametrize(
     ("item_value", "borrower", "message"),
     [
