@@ -237,41 +237,40 @@ h2 {
     color: var(--color-muted);
 }
 
-<<<<<<< HEAD
-/* Borrowing request page */
+/* Shared Page Layout */
 .page-section {
-    padding-top: 2.25rem;
-    padding-bottom: 2.25rem;
+    padding: 2rem 1.25rem 3rem;
 }
 
 .page-section > h1 {
     color: var(--color-primary-dark);
-    font-size: 1.8rem;
+    font-size: 1.85rem;
 }
 
+/* Borrowing Request Page */
 .page-card {
     margin-top: 1.25rem;
 }
 
-.inline-form,
-.form-grid {
+.page-card .inline-form,
+.page-card .form-grid {
     display: grid;
     grid-template-columns: minmax(120px, 0.35fr) minmax(180px, 1fr) auto;
     align-items: center;
     gap: 0.7rem;
 }
 
-.form-grid {
+.page-card .form-grid {
     grid-template-columns: minmax(120px, 0.35fr) minmax(180px, 1fr);
 }
 
-.form-grid button {
+.page-card .form-grid button {
     justify-self: start;
 }
 
-.inline-form input,
-.form-grid input,
-.form-grid select {
+.page-card .inline-form input,
+.page-card .form-grid input,
+.page-card .form-grid select {
     width: 100%;
     min-height: 2.5rem;
     border: 1px solid var(--color-border);
@@ -338,12 +337,9 @@ th {
     border: 0;
     cursor: pointer;
     padding: 0.4rem 0.65rem;
-=======
-/* Item Management Page */
-.page-section {
-    padding: 2rem 1.25rem 3rem;
 }
 
+/* Item Management Page */
 .page-header {
     margin-bottom: 1.5rem;
 }
@@ -424,7 +420,7 @@ th {
     gap: 0.9rem;
 }
 
-.form-grid {
+.item-form .form-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     gap: 0.9rem;
@@ -580,7 +576,7 @@ th {
     border-top: 1px solid var(--color-border);
 }
 
-.inline-form {
+.item-actions .inline-form {
     display: inline;
 }
 
@@ -592,7 +588,6 @@ th {
     flex-direction: column;
     align-items: center;
     gap: 0.85rem;
->>>>>>> origin/main
 }
 
 /* Footer */
@@ -620,8 +615,8 @@ th {
         font-size: 1.85rem;
     }
 
-    .inline-form,
-    .form-grid {
+    .page-card .inline-form,
+    .page-card .form-grid {
         grid-template-columns: 1fr;
     }
 }
