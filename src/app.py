@@ -1,35 +1,19 @@
-<<<<<<< HEAD
-"""Flask application for the BorrowBox shared database and web pages.
-
-Initializes the shared SQLite database and serves the landing page, item
-placeholder, and borrowing request workflows.
-=======
 """Flask application for BorrowBox.
 
 Initializes the Flask app, configures template and static directories,
 initializes the shared SQLite database, and serves the landing page,
-Item Management pages/routes (Module 1), and the Borrowing Requests
-placeholder page (Module 2).
->>>>>>> origin/main
+Item Management pages/routes (Module 1), and Borrowing Management
+pages/routes (Module 2).
 """
 
 import os
 import secrets
 from pathlib import Path
-import os
-import secrets
 
 from flask import Flask, flash, redirect, render_template, request, url_for
 
-<<<<<<< HEAD
-try:
-    from src.database import DEFAULT_DB_PATH, get_connection, init_db
-    from src import borrowing_management
-except ImportError:
-    from database import DEFAULT_DB_PATH, get_connection, init_db
-    import borrowing_management
-=======
-from src.database import DEFAULT_DB_PATH, init_db
+from src import borrowing_management
+from src.database import DEFAULT_DB_PATH, get_connection, init_db
 from src.item_management import (
     add_item,
     delete_item,
@@ -38,7 +22,6 @@ from src.item_management import (
     search_items,
     update_item,
 )
->>>>>>> origin/main
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -58,18 +41,16 @@ def create_app(db_path=None):
     """Create and configure the BorrowBox Flask application.
 
     Note:
-        Passing ``db_path`` initializes that SQLite file, while
-        ``src.item_management`` functions read ``src.database.DEFAULT_DB_PATH``
-        via ``get_connection()``. Callers using an isolated database should
-        also point ``src.database.DEFAULT_DB_PATH`` to the same path.
+        Passing ``db_path`` initializes that SQLite file, while module helpers
+        in ``src.item_management`` and ``src.borrowing_management`` read
+        ``src.database.DEFAULT_DB_PATH`` via ``get_connection()``. Callers
+        using an isolated database should also point
+        ``src.database.DEFAULT_DB_PATH`` to the same path.
     """
     flask_app = Flask(
         __name__,
         template_folder=str(BASE_DIR / "templates"),
         static_folder=str(BASE_DIR / "static"),
-    )
-    flask_app.config["SECRET_KEY"] = (
-        os.environ.get("BORROWBOX_SECRET_KEY") or secrets.token_hex(32)
     )
 
     database_path = DEFAULT_DB_PATH if db_path is None else db_path
