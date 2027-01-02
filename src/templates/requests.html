@@ -18,28 +18,103 @@
         </div>
     </header>
 
-    <main class="container placeholder-section">
-        <div class="card placeholder-card">
-            <h1>Borrowing Requests</h1>
-            <p class="status-badge">Coming Soon &ndash; Module 2</p>
-            <p>
-                This page is a placeholder for the <strong>Borrowing Management</strong> module,
-                assigned to <strong>Student 2 (L.Rupa Sri)</strong> under GitHub Issue #2.
-            </p>
-            <ul class="placeholder-list">
-                <li>Create borrowing requests for available items</li>
-                <li>View incoming requests</li>
-                <li>Approve or reject requests</li>
-                <li>Confirm item returns and view borrowing history</li>
-            </ul>
-            <a href="{{ url_for('index') }}" class="btn btn-secondary">Back to Home</a>
-        </div>
+    <main class="container page-section">
+        <h1>Borrowing Requests</h1>
+        <p class="muted">Create requests for available items, review incoming requests, and track returns.</p>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <ul class="flash-messages" aria-live="polite">
+                    {% for category, message in messages %}
+                        <li class="flash-message {{ category }}">{{ message }}</li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        {% endwith %}
+
+        <section class="card page-card">
+            <h2>View as an owner or member</h2>
+            <form method="get" action="{{ url_for('requests_placeholder') }}" class="inline-form">
+                <label for="owner">Your name</label>
+                <input id="owner" name="owner" value="{{ owner }}" required maxlength="120">
+                <button class="btn btn-primary" type="submit">Show my requests</button>
+            </form>
+        </section>
+
+        <section class="card page-card">
+            <h2>Request an item</h2>
+            {% if available_items %}
+                <form method="post" action="{{ url_for('create_borrowing_request') }}" class="form-grid">
+                    <label for="item_id">Available item</label>
+                    <select id="item_id" name="item_id" required>
+                        {% for item in available_items %}
+                            <option value="{{ item.id }}">{{ item.name }} — {{ item.category }} (owner: {{ item.owner }})</option>
+                        {% endfor %}
+                    </select>
+                    <label for="borrower">Your name</label>
+                    <input id="borrower" name="borrower" required maxlength="120">
+                    <input type="hidden" name="owner" value="{{ owner }}">
+                    <button class="btn btn-primary" type="submit">Send request</button>
+                </form>
+            {% else %}
+                <p>No available items are listed right now.</p>
+            {% endif %}
+        </section>
+
+        {% if owner %}
+        <section class="card page-card">
+            <h2>Incoming requests for {{ owner }}</h2>
+            {% if owner_requests %}
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Item</th><th>Borrower</th><th>Status</th><th>Action</th></tr></thead>
+                        <tbody>
+                        {% for entry in owner_requests %}
+                            <tr>
+                                <td>{{ entry.item_name }}</td><td>{{ entry.borrower }}</td><td>{{ entry.status|title }}</td>
+                                <td class="action-cell">
+                                {% if entry.status == 'pending' %}
+                                    {% for action, label in [('approve', 'Approve'), ('reject', 'Reject')] %}
+                                        <form method="post" action="{{ url_for('update_borrowing_request', request_id=entry.id, action=action) }}">
+                                            <input type="hidden" name="owner" value="{{ owner }}">
+                                            <button class="btn btn-small {% if action == 'approve' %}btn-primary{% else %}btn-secondary{% endif %}" type="submit">{{ label }}</button>
+                                        </form>
+                                    {% endfor %}
+                                {% elif entry.status == 'approved' %}
+                                    <form method="post" action="{{ url_for('update_borrowing_request', request_id=entry.id, action='return') }}">
+                                        <input type="hidden" name="owner" value="{{ owner }}">
+                                        <button class="btn btn-small btn-secondary" type="submit">Confirm return</button>
+                                    </form>
+                                {% else %}—{% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}<p>No incoming requests for this name.</p>{% endif %}
+        </section>
+
+        <section class="card page-card">
+            <h2>Borrowing history for {{ owner }}</h2>
+            {% if user_history %}
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Item</th><th>Borrower</th><th>Owner</th><th>Status</th></tr></thead>
+                        <tbody>
+                        {% for entry in user_history %}
+                            <tr><td>{{ entry.item_name }}</td><td>{{ entry.borrower }}</td><td>{{ entry.owner }}</td><td>{{ entry.status|title }}</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}<p>No borrowing history for this name.</p>{% endif %}
+        </section>
+        {% endif %}
     </main>
 
     <footer class="site-footer">
-        <div class="container">
-            <p>BorrowBox &ndash; Community-Based Item Lending Platform</p>
-        </div>
+        <div class="container"><p>BorrowBox – Community-Based Item Lending Platform</p></div>
     </footer>
 </body>
 </html>

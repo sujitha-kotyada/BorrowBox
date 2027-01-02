@@ -1,126 +1,188 @@
-"""Module 2 – Borrowing Management (Student 2: L.Rupa Sri).
+"""Borrowing request operations for the shared BorrowBox SQLite database."""
 
-GitHub Issue: #2
+import sqlite3
 
-This file defines the agreed interface contract for the Borrowing Management
-module. Implement these functions on a separate Git feature branch using the
-shared database helper from ``src.database`` (``get_connection``).
+try:
+    from src.database import get_connection
+except ImportError:  # Support running this module from inside ``src``.
+    from database import get_connection
 
-See ``docs/database_design.md`` for the complete interface contract and rules.
-"""
 
-# Example import to use when implementing this module:
-# from src.database import get_connection
+def _required_text(value, field):
+    """Return stripped required text or raise a useful validation error."""
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{field} must be a non-empty string.")
+    return value.strip()
+
+
+def _positive_id(value, field):
+    """Validate a positive integer identifier, rejecting booleans as IDs."""
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise ValueError(f"{field} must be a positive integer.")
+    return value
 
 
 def create_request(item_id, borrower):
-    """Create a new borrowing request for an available item.
+    """Create a pending request for an available item and return its ID.
 
-    Parameters:
-        item_id (int): ID of the item being requested.
-        borrower (str): Name or identifier of the requesting member.
-
-    Returns:
-        int | dict: Created request ID or request record.
-
-    Business Rules:
-        - The item must exist and have availability ``'available'``.
-        - A user cannot request their own item (``borrower != owner``).
-        - Copy the item's ``owner`` into the request record.
-        - New requests default to status ``'pending'``.
+    Raises ``ValueError`` when the item is missing/unavailable, the borrower
+    is the owner, or that borrower already has an active request for the item.
     """
-    raise NotImplementedError(
-        "TODO (Student 2 / Issue #2): Implement create_request()."
-    )
+    item_id = _positive_id(item_id, "item_id")
+    borrower = _required_text(borrower, "borrower")
+    conn = get_connection()
+    try:
+        with conn:
+            # Serialize the availability and duplicate checks with the insert.
+            conn.execute("BEGIN IMMEDIATE")
+            item = conn.execute(
+                "SELECT owner, availability FROM items WHERE id = ?", (item_id,)
+            ).fetchone()
+            if item is None:
+                raise ValueError("The requested item does not exist.")
+            if item["availability"] != "available":
+                raise ValueError("The requested item is not available.")
+            if borrower.casefold() == item["owner"].strip().casefold():
+                raise ValueError("An owner cannot request their own item.")
+            duplicate = conn.execute(
+                """SELECT 1 FROM borrowing_requests
+                   WHERE item_id = ? AND lower(borrower) = lower(?)
+                     AND status IN ('pending', 'approved') LIMIT 1""",
+                (item_id, borrower),
+            ).fetchone()
+            if duplicate:
+                raise ValueError("You already have an active request for this item.")
+            cursor = conn.execute(
+                """INSERT INTO borrowing_requests (item_id, borrower, owner)
+                   VALUES (?, ?, ?)""",
+                (item_id, borrower, item["owner"]),
+            )
+            return cursor.lastrowid
+    finally:
+        conn.close()
 
 
 def get_requests_for_owner(owner):
-    """Retrieve incoming borrowing requests for a given item owner.
-
-    Parameters:
-        owner (str): Name or identifier of the item owner.
-
-    Returns:
-        list[dict] | list[sqlite3.Row]: Borrowing requests belonging to ``owner``.
-    """
-    raise NotImplementedError(
-        "TODO (Student 2 / Issue #2): Implement get_requests_for_owner()."
-    )
+    """Return an owner's requests in creation order as dictionaries."""
+    owner = _required_text(owner, "owner")
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            """SELECT br.id, br.item_id, i.name AS item_name, br.borrower,
+                      br.owner, br.status
+               FROM borrowing_requests AS br
+               JOIN items AS i ON i.id = br.item_id
+               WHERE LOWER(br.owner) = LOWER(?) ORDER BY br.id ASC""",
+            (owner,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        conn.close()
 
 
 def approve_request(request_id, owner):
-    """Approve a pending borrowing request and mark the item as borrowed.
-
-    Parameters:
-        request_id (int): ID of the borrowing request.
-        owner (str): Owner performing the approval.
-
-    Returns:
-        bool: True if the request was approved, False otherwise.
-
-    Business Rules:
-        - Only the item's owner may approve the request.
-        - Request status must currently be ``'pending'``.
-        - The associated item must currently be ``'available'``.
-        - Update request status to ``'approved'`` and item availability to
-          ``'borrowed'`` within the same transaction.
-    """
-    raise NotImplementedError(
-        "TODO (Student 2 / Issue #2): Implement approve_request()."
-    )
+    """Approve an owner's pending request and atomically mark its item borrowed."""
+    request_id = _positive_id(request_id, "request_id")
+    owner = _required_text(owner, "owner")
+    conn = get_connection()
+    try:
+        with conn:
+            conn.execute("BEGIN IMMEDIATE")
+            request = conn.execute(
+                """SELECT item_id FROM borrowing_requests
+                   WHERE id = ? AND LOWER(owner) = LOWER(?)
+                     AND status = 'pending'""",
+                (request_id, owner),
+            ).fetchone()
+            if request is None:
+                return False
+            item_update = conn.execute(
+                "UPDATE items SET availability = 'borrowed' "
+                "WHERE id = ? AND availability = 'available'",
+                (request["item_id"],),
+            )
+            if item_update.rowcount != 1:
+                return False
+            request_update = conn.execute(
+                """UPDATE borrowing_requests SET status = 'approved'
+                   WHERE id = ? AND LOWER(owner) = LOWER(?)
+                     AND status = 'pending'""",
+                (request_id, owner),
+            )
+            return request_update.rowcount == 1
+    except sqlite3.Error:
+        # The connection context rolls the whole transaction back on failure.
+        raise
+    finally:
+        conn.close()
 
 
 def reject_request(request_id, owner):
-    """Reject a pending borrowing request.
-
-    Parameters:
-        request_id (int): ID of the borrowing request.
-        owner (str): Owner performing the rejection.
-
-    Returns:
-        bool: True if the request was rejected, False otherwise.
-
-    Business Rules:
-        - Only the item's owner may reject the request.
-        - Request status must currently be ``'pending'``.
-        - Update request status to ``'rejected'`` without changing item
-          availability.
-    """
-    raise NotImplementedError(
-        "TODO (Student 2 / Issue #2): Implement reject_request()."
-    )
+    """Reject an owner's pending request without changing item availability."""
+    request_id = _positive_id(request_id, "request_id")
+    owner = _required_text(owner, "owner")
+    conn = get_connection()
+    try:
+        with conn:
+            cursor = conn.execute(
+                """UPDATE borrowing_requests SET status = 'rejected'
+                   WHERE id = ? AND LOWER(owner) = LOWER(?)
+                     AND status = 'pending'""",
+                (request_id, owner),
+            )
+            return cursor.rowcount == 1
+    finally:
+        conn.close()
 
 
 def confirm_return(request_id, owner):
-    """Confirm that a borrowed item has been returned.
-
-    Parameters:
-        request_id (int): ID of the approved borrowing request.
-        owner (str): Owner confirming the return.
-
-    Returns:
-        bool: True if the return was confirmed, False otherwise.
-
-    Business Rules:
-        - Only the item's owner may confirm the return.
-        - Request status must currently be ``'approved'``.
-        - Update request status to ``'returned'`` and item availability back to
-          ``'available'`` within the same transaction.
-    """
-    raise NotImplementedError(
-        "TODO (Student 2 / Issue #2): Implement confirm_return()."
-    )
+    """Confirm an approved request's return and restore item availability."""
+    request_id = _positive_id(request_id, "request_id")
+    owner = _required_text(owner, "owner")
+    conn = get_connection()
+    try:
+        with conn:
+            conn.execute("BEGIN IMMEDIATE")
+            request = conn.execute(
+                """SELECT item_id FROM borrowing_requests
+                   WHERE id = ? AND LOWER(owner) = LOWER(?)
+                     AND status = 'approved'""",
+                (request_id, owner),
+            ).fetchone()
+            if request is None:
+                return False
+            item_update = conn.execute(
+                "UPDATE items SET availability = 'available' "
+                "WHERE id = ? AND availability = 'borrowed'",
+                (request["item_id"],),
+            )
+            if item_update.rowcount != 1:
+                return False
+            request_update = conn.execute(
+                """UPDATE borrowing_requests SET status = 'returned'
+                   WHERE id = ? AND LOWER(owner) = LOWER(?)
+                     AND status = 'approved'""",
+                (request_id, owner),
+            )
+            return request_update.rowcount == 1
+    finally:
+        conn.close()
 
 
 def get_borrowing_history(user):
-    """Retrieve borrowing history involving the given user.
-
-    Parameters:
-        user (str): Name or identifier of the user (as borrower or owner).
-
-    Returns:
-        list[dict] | list[sqlite3.Row]: Matching borrowing request records.
-    """
-    raise NotImplementedError(
-        "TODO (Student 2 / Issue #2): Implement get_borrowing_history()."
-    )
+    """Return requests where ``user`` is borrower or owner, oldest first."""
+    user = _required_text(user, "user")
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            """SELECT br.id, br.item_id, i.name AS item_name, br.borrower,
+                      br.owner, br.status
+               FROM borrowing_requests AS br
+               JOIN items AS i ON i.id = br.item_id
+               WHERE LOWER(br.borrower) = LOWER(?)
+                  OR LOWER(br.owner) = LOWER(?) ORDER BY br.id ASC""",
+            (user, user),
+        ).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        conn.close()
